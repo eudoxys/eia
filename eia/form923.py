@@ -42,6 +42,7 @@ See also
 """
 
 import datetime as dt
+import re
 from io import BytesIO
 from warnings import warn
 from zipfile import ZipFile
@@ -74,8 +75,9 @@ class Form923(FormBase):
         ]
     """URLs to try for Form 923 zip files (archived years, then recent years)"""
 
-    FILENAME = "EIA923_Schedules_2_3_4_5_M_12_{year}"
-    """Prefix of the generation and fuel workbook in the zip file"""
+    FILENAME = r"EIA923_Schedules_2_3_4_5_M_\d\d_{year}"
+    """Pattern of the start of the generation and fuel workbook name in the zip
+    file (`M_12` for a complete year, the latest month published otherwise)"""
 
     PLANT_INCREMENT = 99999
     """Plant id EIA uses for state-fuel level increment estimates"""
@@ -220,16 +222,16 @@ class Form923(FormBase):
 
         # download from EIA
         try:
-            content = download_first([x.format(year=year) for x in cls.FORM923_URLS])
+            content = download_first([x.format(year=year) for x in cls.FORM923_URLS],zip_only=True)
         except RuntimeError as err:
             raise RuntimeError(f"{year=} {err}") from err
 
         # extract data
         with ZipFile(BytesIO(content),"r") as fh:
             prefix = cls.FILENAME.format(year=year)
-            names = [x for x in fh.namelist() if x.startswith(prefix) and x.endswith(".xlsx")]
+            names = [x for x in fh.namelist() if re.match(prefix,x) and x.endswith(".xlsx")]
             if not names:
-                raise RuntimeError(f"no file starting with {prefix=} found for {year=}")
+                raise RuntimeError(f"no file matching {prefix=} found for {year=}")
             df = pd.read_excel(fh.open(names[0]),skiprows=5,dtype=str)
 
         # save data to cache

@@ -45,6 +45,22 @@ def test_raw(zip_download): # pylint: disable=unused-argument
     assert isinstance(raw.index,pd.RangeIndex)
     assert "Netgen\nAugust" in raw.columns and "Netgen\nJuly" not in raw.columns
 
+def test_html_redirect(fake_get):
+    """A missing archive file redirected to HTML (HTTP 200) is skipped (#55)"""
+    content = samples.form923_zip(2020)
+    second = Form923.FORM923_URLS[1].format(year=2020)
+    calls = fake_get(lambda url,params: (200,content) if url == second
+        else (200,b"<!doctype html>"))
+    data = Form923(2020,8)
+    assert len(data) > 0
+    assert [x[0] for x in calls] == [x.format(year=2020) for x in Form923.FORM923_URLS]
+
+def test_partial_year(fake_get):
+    """A year in progress names its workbook after the latest month (#55)"""
+    content = samples.form923_zip(2020,"M_09_{year}_18NOV{year}")
+    fake_get(lambda url,params: (200,content))
+    assert len(Form923(2020,8)) > 0
+
 def test_missing(fake_get):
     """No zip file at any URL raises RuntimeError"""
     fake_get(lambda url,params: (404,b""))

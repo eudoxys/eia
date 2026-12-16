@@ -66,8 +66,12 @@ def form923_table(year:int) -> pd.DataFrame:
     return pd.DataFrame([x + ["1"]*12 + [str(10*(n+1))]*12 for n,x in enumerate(FORM923_ROWS)],
         columns=columns)
 
-def form923_zip(year:int) -> bytes:
-    """Form 923 zip file containing the generation and fuel workbook"""
+def form923_zip(year:int,name:str="M_12_{year}_Final") -> bytes:
+    """Form 923 zip file containing the generation and fuel workbook
+
+    `name` is the end of the workbook name (a year in progress is named
+    after its latest month, e.g. `M_09_{year}_18NOV{year}`)
+    """
     table = form923_table(year)
     sheet = io.BytesIO()
     pd.DataFrame([["title"]+[""]*(len(table.columns)-1)]*5 + [list(table.columns)]
@@ -75,7 +79,7 @@ def form923_zip(year:int) -> bytes:
         .to_excel(sheet,index=False,header=False,engine="openpyxl")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer,"w") as fh:
-        fh.writestr(f"EIA923_Schedules_2_3_4_5_M_12_{year}_Final.xlsx",sheet.getvalue())
+        fh.writestr(f"EIA923_Schedules_2_3_4_5_{name.format(year=year)}.xlsx",sheet.getvalue())
         fh.writestr("readme.txt","other file")
     return buffer.getvalue()
 
