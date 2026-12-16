@@ -155,7 +155,7 @@ class Form861m(FormBase):
         if refresh or not os.path.exists(cachefile):
             urls = [x.format(year=year) for x in cls.FORM861M_URLS]
             try:
-                content = download_first(urls)
+                content = download_first(urls,zip_only=True)
             except RuntimeError as err:
                 raise RuntimeError(f"{year=} {err}") from err
             with open(cachefile,"wb") as fh:

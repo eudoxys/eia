@@ -63,7 +63,7 @@ from warnings import warn
 
 import pandas as pd
 
-from eia.base import FormBase, cache_entry, check_year, check_bool, check_list, download
+from eia.base import FormBase, cache_entry, check_year, check_bool, check_list, download_first
 
 def _int(series:pd.Series) -> pd.Series:
     """@private Convert text to integers (missing or invalid values are 0)"""
@@ -105,11 +105,10 @@ def download_zip(urls:list[str],year:int) -> bytes:
       - `RuntimeError`: no URL serves a zip file, or a URL cannot be
         downloaded (see `eia.base.download()`)
     """
-    for url in urls:
-        req = download(url,missing_ok=True)
-        if req is not None and req.content[:4] == b"PK\x03\x04":
-            return req.content
-    raise RuntimeError(f"{year=} no zip file found at any of {urls} (not published yet?)")
+    try:
+        return download_first(urls,zip_only=True)
+    except RuntimeError as err:
+        raise RuntimeError(f"{year=} {err} (not published yet?)") from err
 
 def read_text_cache(cache) -> pd.DataFrame|None:
     """@private Read a cached table as text (`None` if missing; an unreadable file is deleted)"""

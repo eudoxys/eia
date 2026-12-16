@@ -208,6 +208,20 @@ def test_download_first_missing(responses):
     with pytest.raises(RuntimeError,match=r"\['a', 'b'\]"):
         eia.base.download_first(["a","b"])
 
+def test_download_first_zip_only(fake_get):
+    """With zip_only, a URL that serves HTML with HTTP 200 is skipped (#55)"""
+    zipped = b"PK\x03\x04rest"
+    calls = fake_get(lambda url,params: (200,b"<!doctype html>" if url == "a" else zipped))
+    assert eia.base.download_first(["a","b"],zip_only=True) == zipped
+    assert [x[0] for x in calls] == ["a","b"]
+    assert eia.base.download_first(["a","b"]) == b"<!doctype html>"
+
+def test_download_first_zip_only_missing(fake_get):
+    """With zip_only, no URL serving a zip file raises RuntimeError"""
+    fake_get(lambda url,params: (200,b"<!doctype html>"))
+    with pytest.raises(RuntimeError,match="no zip file"):
+        eia.base.download_first(["a","b"],zip_only=True)
+
 def test_download_retry(responses):
     """Transient failures are retried"""
     calls = responses(requests.ConnectionError("x"),503,requests.Timeout("y"),200)

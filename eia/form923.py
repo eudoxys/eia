@@ -42,6 +42,7 @@ See also
 """
 
 import datetime as dt
+import re
 from io import BytesIO
 from warnings import warn
 from zipfile import ZipFile
@@ -74,8 +75,9 @@ class Form923(FormBase):
         ]
     """URLs to try for Form 923 zip files (archived years, then recent years)"""
 
-    FILENAME = "EIA923_Schedules_2_3_4_5_M_12_{year}"
-    """Prefix of the generation and fuel workbook in the zip file"""
+    FILENAME = r"EIA923_Schedules_2_3_4_5_M_\d\d_{year}"
+    """Pattern of the start of the generation and fuel workbook name in the zip
+    file (`M_12` for a complete year, the latest month published otherwise)"""
 
     PLANT_INCREMENT = 99999
     """Plant id EIA uses for state-fuel level increment estimates"""
@@ -137,8 +139,10 @@ class Form923(FormBase):
         Raises
         ------
         - `TypeError`: an argument has the wrong type
-        - `ValueError`: `year`, `month` or `by` is not valid, or the month is
-          not published yet
+        - `ValueError`: `year`, `month` or `by` is not valid, or the month (or,
+          when `month` is `None`, every month of the year) is not published
+          yet; for a year in progress, `month=None` returns only the months
+          EIA has published
         """
         # pylint: disable=too-many-arguments,too-many-locals,too-many-branches
 
@@ -163,6 +167,12 @@ class Form923(FormBase):
         if raw:
             df = self._workbook(year,refresh=refresh)
             if month is not None:
+                name = calendar.month_name[month].lower()
+                netgen = [x for x in df.columns if str(x).split()[0].lower() == "netgen"
+                    and str(x).split()[-1].lower() == name]
+                values = df[netgen]
+                if netgen and (values.isna() | (values == ".")).all(axis=None):
+                    self._unpublished(year,month)
                 others = {calendar.month_name[x].lower() for x in range(1,13) if x != month}
                 df = df[[x for x in df.columns if str(x).split()[-1].lower() not in others]]
             super().__init__(df)
@@ -171,6 +181,14 @@ class Form923(FormBase):
         # load plant-level data (cached)
         df = self._load(year,precision=precision,refresh=refresh)
 
+        # months EIA has published (a year in progress has empty columns for
+        # the months after the latest one published)
+        published = [x for x in df.columns if x.startswith(f"{year}-") and df[x].notna().any()]
+        if month is not None and f"{year}-{month:02d}" not in published:
+            self._unpublished(year,month)
+        if not published:
+            self._unpublished(year,None)
+
         # select plant-level rows before aggregating
         if not increments:
             df = df.loc[df["PLANT"]!=self.PLANT_INCREMENT]
@@ -178,7 +196,7 @@ class Form923(FormBase):
             df = df.loc[df["PLANT"].isin(plants)]
 
         # aggregate to requested level
-        months = [f"{year}-{month:02d}"] if month else [f"{year}-{x:02d}" for x in range(1,13)]
+        months = [f"{year}-{month:02d}"] if month else published
         index = self.INDEX[by]
         df = df.groupby(index,dropna=False)[months].sum(min_count=1).reset_index().melt(
             id_vars=index,
@@ -203,6 +221,12 @@ class Form923(FormBase):
         df = df.set_index(["timestamp"]+[x.lower() for x in index])
         super().__init__(df[["gen_mwh"]].sort_index())
 
+    @staticmethod
+    def _unpublished(year:int,month:int|None):
+        """@private Raise the error for a period with no data in the EIA file"""
+        raise ValueError(f"{year=} {month=} is not available in the EIA Form 923 data "
+            "(not yet published by EIA, or use refresh=True to download a newer file)")
+
     @classmethod
     def _workbook(cls,year:int,refresh:bool=False) -> pd.DataFrame:
         """@private Load the EIA generation and fuel worksheet for a year
@@ -220,16 +244,16 @@ class Form923(FormBase):
 
         # download from EIA
         try:
-            content = download_first([x.format(year=year) for x in cls.FORM923_URLS])
+            content = download_first([x.format(year=year) for x in cls.FORM923_URLS],zip_only=True)
         except RuntimeError as err:
             raise RuntimeError(f"{year=} {err}") from err
 
         # extract data
         with ZipFile(BytesIO(content),"r") as fh:
             prefix = cls.FILENAME.format(year=year)
-            names = [x for x in fh.namelist() if x.startswith(prefix) and x.endswith(".xlsx")]
+            names = [x for x in fh.namelist() if re.match(prefix,x) and x.endswith(".xlsx")]
             if not names:
-                raise RuntimeError(f"no file starting with {prefix=} found for {year=}")
+                raise RuntimeError(f"no file matching {prefix=} found for {year=}")
             df = pd.read_excel(fh.open(names[0]),skiprows=5,dtype=str)
 
         # save data to cache

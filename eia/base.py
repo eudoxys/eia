@@ -268,7 +268,10 @@ def download(url:str,params=None,*,missing_ok:bool=False,
         delay *= 2
     raise AssertionError("unreachable") # pragma: no cover
 
-def download_first(urls:list[str]) -> bytes:
+ZIP_SIGNATURE = b"PK\x03\x04"
+"""@private First bytes of a zip file (including `.xlsx` workbooks)"""
+
+def download_first(urls:list[str],*,zip_only:bool=False) -> bytes:
     """Download the first of several URLs that exists
 
     Arguments
@@ -276,6 +279,11 @@ def download_first(urls:list[str]) -> bytes:
 
       - `urls`: URLs to try in order; a URL the server reports does not
         exist (HTTP 404) is skipped
+
+      - `zip_only`: also skip a URL whose content is not a zip file (an
+        `.xlsx` workbook is a zip file); EIA answers a request for a file
+        that does not exist by redirecting to an HTML page with HTTP status
+        200, which this option treats like a missing file
 
     Returns
     -------
@@ -285,14 +293,15 @@ def download_first(urls:list[str]) -> bytes:
     Raises
     ------
 
-      - `RuntimeError`: none of the URLs exists, or a URL cannot be
-        downloaded (see `download()`)
+      - `RuntimeError`: none of the URLs exists (or, with `zip_only`, serves
+        a zip file), or a URL cannot be downloaded (see `download()`)
     """
     for url in urls:
         req = download(url,missing_ok=True)
-        if req is not None:
+        if req is not None and (not zip_only or req.content[:4] == ZIP_SIGNATURE):
             return req.content
-    raise RuntimeError(f"not found at any of {urls}")
+    kind = "zip file" if zip_only else "file"
+    raise RuntimeError(f"no {kind} found at any of {urls}")
 
 def latest_month(lag:int=1) -> tuple[int,int]:
     """@private Get the latest month that can have been published
