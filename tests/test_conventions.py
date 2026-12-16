@@ -3,13 +3,16 @@ import inspect
 import pandas as pd
 import pytest
 from eia.form860m import Form860m
+from eia.form860 import Form860
+from eia.form861 import Form861Territory, Form861Sales, Form861BA
 from eia.form861m import Form861m
 from eia.form861msales import Form861mSales
 from eia.form923 import Form923
 from eia.form930 import Form930, Form930Fuel
 import samples
 
-FORMS = [Form860m,Form861m,Form861mSales,Form923,Form930,Form930Fuel]
+FORMS = [Form860m,Form860,Form861Territory,Form861Sales,Form861BA,Form861m,Form861mSales,
+    Form923,Form930,Form930Fuel]
 
 @pytest.mark.parametrize("form",FORMS,ids=lambda x: x.__name__)
 def test_signature(form):

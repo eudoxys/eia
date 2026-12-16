@@ -10,6 +10,11 @@ First public release. Changes since the initial import:
 
 ### Added
 
+- Annual Form 860 plant data (`Form860`, CLI `plant_inventory`) and annual
+  Form 861 service territories (`Form861Territory`, `service_territory`),
+  retail sales (`Form861Sales`, `retail_sales`), and balancing authorities
+  (`Form861BA`, `balancing_authorities`), with the `--sector` and
+  `--utility` CLI filters (#53).
 - CLI subcommands `generation_monthly` (Form 923) and `region_fuel_hourly`
   (Form 930 fuel mix) (#34).
 - Plant-level Form 923 data and `Form930Fuel` (#1).

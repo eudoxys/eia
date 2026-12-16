@@ -38,6 +38,10 @@ Out of scope:
 | Class | EIA source | Transport | Granularity | First period | Key |
 |---|---|---|---|---|---|
 | `Form860m` | Form 860M generator inventory | Excel workbook, one per month | generator | 2015-01 | none |
+| `Form860` | Form 860 Schedule 2 plant data | ZIP of Excel workbooks, one per year | plant | 2013 | none |
+| `Form861Territory` | Form 861 service territory (counties) | ZIP of Excel workbooks, one per year | utility × state × county | 2016 | none |
+| `Form861Sales` | Form 861 sales to ultimate customers | ZIP of Excel workbooks, one per year | utility × state × BA × part × service | 2016 | none |
+| `Form861BA` | Form 861 balancing authorities | ZIP of Excel workbooks, one per year | BA × state | 2016 | none |
 | `Form861m` | Form 861M small-scale solar | Excel workbook, one per year | state × month | 2017-01 | none |
 | `Form861mSales` | Form 861M sales and revenue | Excel workbook, all years in one file | state × month | 2017-01 per docstring (code does not check) | none |
 | `Form923` | Form 923 Schedules 2–5 net generation | ZIP of Excel workbooks, one per year | plant/prime mover/fuel × month, or state/BA/fuel × month | 2008-01 | none |
@@ -196,7 +200,9 @@ breaks callers. `FormBase`'s docstring summarises them for the API reference.
 5. **Shape.** `timestamp` plus the natural keys form a `MultiIndex`; measured
    values are columns (decided D3). Keys: `Form860m` (`plant`, `generator`);
    `Form861m` and `Form861mSales` (`state`); `Form923` (`state`, `ba`, `fuel`)
-   or (`state`, `ba`, `plant`, `pm`, `fuel`). Form 930 frames hold one
+   or (`state`, `ba`, `plant`, `pm`, `fuel`); `Form860` (`plant`);
+   `Form861Territory` (`utility`, `state`, `county`); `Form861Sales`
+   (`utility`, `state`, `ba`, `part`, `service`); `Form861BA` (`ba`, `state`). Form 930 frames hold one
    respondent and are indexed by `timestamp` alone. Key names are shared
    across forms (`state`, `ba`, `plant`, `pm`, `fuel`) so frames can be
    joined.
@@ -218,6 +224,12 @@ breaks callers. `FormBase`'s docstring summarises them for the API reference.
    `DeprecationWarning` and keeps the former interface (positional
    `refresh`, `raw`; `date` index level; `state`-only index for a single
    month). Remove it in a later release.
+10. **Annual forms.** `Form860`, `Form861Territory`, `Form861Sales` and
+    `Form861BA` read annual releases: `month` must be `None` (any other value
+    raises `ValueError`) and `timestamp` is the start of the data year. EIA
+    redirects a request for a file it has not published to an HTML page with
+    HTTP status 200, so the annual forms skip any download that is not a zip
+    file.
 
 ## 6. Command-line interface
 
@@ -236,12 +248,16 @@ comma-separated options (#9).
 
   | Subcommand | Class |
   |---|---|
+  | `balancing_authorities` | `Form861BA` |
   | `bulk_generation` | `Form860m` |
   | `distributed_generation` | `Form861m` |
   | `customer_demand` | `Form861mSales` |
   | `generation_monthly` | `Form923` |
+  | `plant_inventory` | `Form860` |
   | `region_hourly` | `Form930` |
   | `region_fuel_hourly` | `Form930Fuel` |
+  | `retail_sales` | `Form861Sales` |
+  | `service_territory` | `Form861Territory` |
   | `help` | prints package docstring |
 
 - The CLI passes strings; coercion lives in the shared validation helper, not

@@ -6,6 +6,8 @@ import warnings
 import pandas as pd
 from eia.form861m import Form861m
 from eia.form860m import Form860m
+from eia.form860 import Form860
+from eia.form861 import Form861Territory, Form861Sales, Form861BA
 from eia.form923 import Form923
 from eia.form930 import Form930, Form930Fuel
 from eia.form861msales import Form861mSales
@@ -28,12 +30,16 @@ _EXTENSIONS = {
 """Output formats inferred from output file name extensions"""
 
 _FORMS = {
+    "balancing_authorities": Form861BA,
     "bulk_generation": Form860m,
     "customer_demand": Form861mSales,
     "distributed_generation": Form861m,
     "generation_monthly": Form923,
+    "plant_inventory": Form860,
     "region_hourly": Form930,
     "region_fuel_hourly": Form930Fuel,
+    "retail_sales": Form861Sales,
+    "service_territory": Form861Territory,
 }
 
 def output_format(output:str|None,fmt:str|None=None) -> str|None:
@@ -125,17 +131,25 @@ def main(*args:str) -> int:
             help="select region or balancing authority (region_hourly, region_fuel_hourly)")
         parser.add_argument("--state","--states",
             dest="states",
-            help="select states, comma separated (generation_monthly)")
+            help="select states, comma separated (generation_monthly, plant_inventory, "\
+                "service_territory, retail_sales, balancing_authorities)")
         parser.add_argument("--ba","--bas",
             dest="bas",
-            help="select balancing authorities, comma separated (generation_monthly)")
+            help="select balancing authorities, comma separated (generation_monthly, "\
+                "retail_sales, balancing_authorities)")
         parser.add_argument("--fuel","--fuels",
             dest="fuels",
             help="select fuel or energy source codes, comma separated "\
                 "(generation_monthly, region_fuel_hourly)")
         parser.add_argument("--plant","--plants",
             dest="plants",
-            help="select plant ids, comma separated (generation_monthly)")
+            help="select plant ids, comma separated (generation_monthly, plant_inventory)")
+        parser.add_argument("--sector","--sectors",
+            dest="sectors",
+            help="select EIA plant sector codes, comma separated (plant_inventory)")
+        parser.add_argument("--utility","--utilities",
+            dest="utilities",
+            help="select EIA utility ids, comma separated (service_territory, retail_sales)")
         parser.add_argument("--by",
             choices=["ba","plant"],
             help="aggregate by balancing authority (default) or plant (generation_monthly)")
