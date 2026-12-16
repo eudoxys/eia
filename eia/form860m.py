@@ -140,9 +140,7 @@ class Form860m(FormBase):
     INDEX = ["timestamp","plant","generator"]
     """Index levels of the data frame"""
 
-    def __init__(self,
-        # pylint: disable=too-many-arguments,too-many-positional-arguments
-        # pylint: disable=too-many-locals,too-many-branches
+    def __init__(self, # pylint: disable=too-many-locals,too-many-branches
         year:int|str,
         month:int|str,
         *,

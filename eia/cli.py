@@ -221,8 +221,7 @@ def main(*args:str) -> int:
             merge_cells=False)
         return E_OK
 
-    # pylint: disable=broad-exception-caught
-    except Exception as err:
+    except Exception as err: # pylint: disable=broad-exception-caught
 
         if getattr(options,"debug",False):
             raise
