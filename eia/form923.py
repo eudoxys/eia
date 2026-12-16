@@ -139,8 +139,10 @@ class Form923(FormBase):
         Raises
         ------
         - `TypeError`: an argument has the wrong type
-        - `ValueError`: `year`, `month` or `by` is not valid, or the month is
-          not published yet
+        - `ValueError`: `year`, `month` or `by` is not valid, or the month (or,
+          when `month` is `None`, every month of the year) is not published
+          yet; for a year in progress, `month=None` returns only the months
+          EIA has published
         """
         # pylint: disable=too-many-arguments,too-many-locals,too-many-branches
 
@@ -165,6 +167,12 @@ class Form923(FormBase):
         if raw:
             df = self._workbook(year,refresh=refresh)
             if month is not None:
+                name = calendar.month_name[month].lower()
+                netgen = [x for x in df.columns if str(x).split()[0].lower() == "netgen"
+                    and str(x).split()[-1].lower() == name]
+                values = df[netgen]
+                if netgen and (values.isna() | (values == ".")).all(axis=None):
+                    self._unpublished(year,month)
                 others = {calendar.month_name[x].lower() for x in range(1,13) if x != month}
                 df = df[[x for x in df.columns if str(x).split()[-1].lower() not in others]]
             super().__init__(df)
@@ -173,6 +181,14 @@ class Form923(FormBase):
         # load plant-level data (cached)
         df = self._load(year,precision=precision,refresh=refresh)
 
+        # months EIA has published (a year in progress has empty columns for
+        # the months after the latest one published)
+        published = [x for x in df.columns if x.startswith(f"{year}-") and df[x].notna().any()]
+        if month is not None and f"{year}-{month:02d}" not in published:
+            self._unpublished(year,month)
+        if not published:
+            self._unpublished(year,None)
+
         # select plant-level rows before aggregating
         if not increments:
             df = df.loc[df["PLANT"]!=self.PLANT_INCREMENT]
@@ -180,7 +196,7 @@ class Form923(FormBase):
             df = df.loc[df["PLANT"].isin(plants)]
 
         # aggregate to requested level
-        months = [f"{year}-{month:02d}"] if month else [f"{year}-{x:02d}" for x in range(1,13)]
+        months = [f"{year}-{month:02d}"] if month else published
         index = self.INDEX[by]
         df = df.groupby(index,dropna=False)[months].sum(min_count=1).reset_index().melt(
             id_vars=index,
@@ -204,6 +220,12 @@ class Form923(FormBase):
         # construct final data frame
         df = df.set_index(["timestamp"]+[x.lower() for x in index])
         super().__init__(df[["gen_mwh"]].sort_index())
+
+    @staticmethod
+    def _unpublished(year:int,month:int|None):
+        """@private Raise the error for a period with no data in the EIA file"""
+        raise ValueError(f"{year=} {month=} is not available in the EIA Form 923 data "
+            "(not yet published by EIA, or use refresh=True to download a newer file)")
 
     @classmethod
     def _workbook(cls,year:int,refresh:bool=False) -> pd.DataFrame:

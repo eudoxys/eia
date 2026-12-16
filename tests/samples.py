@@ -57,22 +57,29 @@ def form861msales_workbook(rows:list[tuple]) -> bytes:
 FORM923_ROWS = [[6099,"Hydro","CA","CISO","HY","WAT"],[286,"Gas","CA","CISO","CT","NG"]]
 """Plants in the sample Form 923 data (net generation 10 and 20 MWh per month)"""
 
-def form923_table(year:int) -> pd.DataFrame:
-    """Form 923 generation and fuel worksheet with the original EIA headers"""
+def form923_table(year:int,published:int=12) -> pd.DataFrame:
+    """Form 923 generation and fuel worksheet with the original EIA headers
+
+    Months after `published` hold EIA's `"."` placeholder, as in a year in
+    progress
+    """
     months = [dt.date(year,x,1).strftime("%B") for x in range(1,13)]
     columns = ["Plant Id","Plant Name","Plant State","Balancing\nAuthority Code",
         "Reported\nPrime Mover","Reported\nFuel Type Code"] \
         + [f"Quantity\n{x}" for x in months] + [f"Netgen\n{x}" for x in months]
-    return pd.DataFrame([x + ["1"]*12 + [str(10*(n+1))]*12 for n,x in enumerate(FORM923_ROWS)],
-        columns=columns)
+    def values(text):
+        return [text]*published + ["."]*(12-published)
+    return pd.DataFrame([x + values("1") + values(str(10*(n+1)))
+        for n,x in enumerate(FORM923_ROWS)],columns=columns)
 
-def form923_zip(year:int,name:str="M_12_{year}_Final") -> bytes:
+def form923_zip(year:int,name:str="M_12_{year}_Final",published:int=12) -> bytes:
     """Form 923 zip file containing the generation and fuel workbook
 
     `name` is the end of the workbook name (a year in progress is named
-    after its latest month, e.g. `M_09_{year}_18NOV{year}`)
+    after its latest month, e.g. `M_09_{year}_18NOV{year}`); see
+    `form923_table()` for `published`
     """
-    table = form923_table(year)
+    table = form923_table(year,published)
     sheet = io.BytesIO()
     pd.DataFrame([["title"]+[""]*(len(table.columns)-1)]*5 + [list(table.columns)]
             + table.values.tolist()) \

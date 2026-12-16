@@ -55,11 +55,36 @@ def test_html_redirect(fake_get):
     assert len(data) > 0
     assert [x[0] for x in calls] == [x.format(year=2020) for x in Form923.FORM923_URLS]
 
-def test_partial_year(fake_get):
+@pytest.fixture
+def partial_year(fake_get):
+    """Serve a 2020 zip file published through September, named like a year in progress"""
+    content = samples.form923_zip(2020,"M_09_{year}_18NOV{year}",published=9)
+    return fake_get(lambda url,params: (200,content))
+
+def test_partial_year(partial_year): # pylint: disable=unused-argument
     """A year in progress names its workbook after the latest month (#55)"""
-    content = samples.form923_zip(2020,"M_09_{year}_18NOV{year}")
+    assert len(Form923(2020,9)) > 0
+
+def test_partial_year_whole(partial_year): # pylint: disable=unused-argument
+    """month=None returns only the months published, even with nonzero=False"""
+    for nonzero in [True,False]:
+        data = Form923(2020,nonzero=nonzero)
+        months = data.index.get_level_values("timestamp").month.unique().tolist()
+        assert months == list(range(1,10))
+        assert data["gen_mwh"].notna().all()
+
+@pytest.mark.parametrize("raw",[False,True])
+def test_unpublished_month(partial_year,raw): # pylint: disable=unused-argument
+    """A month EIA has not published raises ValueError instead of an empty table"""
+    with pytest.raises(ValueError,match="month=10 is not available"):
+        Form923(2020,10,raw=raw)
+
+def test_unpublished_year(fake_get):
+    """A file with no month published raises ValueError"""
+    content = samples.form923_zip(2020,"M_00_{year}",published=0)
     fake_get(lambda url,params: (200,content))
-    assert len(Form923(2020,8)) > 0
+    with pytest.raises(ValueError,match="month=None is not available"):
+        Form923(2020)
 
 def test_missing(fake_get):
     """No zip file at any URL raises RuntimeError"""

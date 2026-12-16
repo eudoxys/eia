@@ -93,6 +93,9 @@ First public release. Changes since the initial import:
   the latest month published (e.g. `M_09`) instead of `M_12`.
   `eia.base.download_first()` has a `zip_only` option for this, also used
   by Form 861m and the annual Form 860 and 861 readers (#55).
+- `Form923` raises `ValueError` for a month EIA has not published yet,
+  including with `raw=True`, instead of returning an empty table. For a
+  year in progress, `month=None` returns only the published months (#55).
 - Form 930 API key lookup works on Windows and never leaks the key (#39).
 - Form 930 UTC timestamps (#1).
 - README and docstrings match the package behaviour (#40, #25).
