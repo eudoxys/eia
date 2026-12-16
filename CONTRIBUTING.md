@@ -72,7 +72,7 @@ taking it.
 
 3. Make your changes. Match the existing code style and don't reformat
    code you aren't changing.
-4. Add or update tests in `tests/` and run them:
+4. Add or update tests in `eia/_test/` and run them:
 
        pytest
 
@@ -80,7 +80,9 @@ taking it.
    marked `network` and run with `pytest -m network` (Form 930 tests also
    need an API key in `EIA_API_KEY` or `~/.eia/api_key`). New parsing code
    should get an offline test using a small sample file from
-   `tests/samples.py`.
+   `eia/_test/samples.py`. Run pylint as CI does; it must score 10.00:
+
+       cd eia && pylint --fail-under 10 *.py
 
 5. If you change a public class, function, argument, or output, update its
    docstring and example output, the package docstring, and the README.

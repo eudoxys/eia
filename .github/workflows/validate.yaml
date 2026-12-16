@@ -1,42 +1,87 @@
 name: Validation
 
+# Offline checks (pylint and the offline tests) run on every code change.
+# The live-data tests, which download from EIA, run weekly and on demand so
+# that EIA outages do not fail pushes and pull requests.
 on:
   push:
     branches: [ main ]
+    paths: &paths
+      - "eia/**"
+      - "!**/*.md"
+      - "requirements.txt"
+      - "pyproject.toml"
+      - ".github/workflows/validate.yaml"
   pull_request:
     branches: [ main ]
+    paths: *paths
+  schedule:
+    - cron: "41 14 * * 1" # Mondays 14:41 UTC
+  workflow_dispatch:
+
+# A newer push to the same branch/PR cancels the run in progress
+concurrency:
+  group: validate-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 
 jobs:
 
   validate:
-    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: [ "3.11", "3.12", "3.13" ] # requires-python >= 3.11
 
     steps:
     - uses: actions/checkout@v4
 
     - name: Setup python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v7
       with:
-        python-version: 3.12
-    
+        python-version: ${{ matrix.python-version }}
+        cache: pip
+        cache-dependency-path: requirements.txt
+
     - name: Install packages
       run: |
         pip install --upgrade pip
-        pip install -r requirements.txt
+        pip install . pytest pylint   # non-editable: catches packaging mistakes
 
     - name: Analyse code
       run: |
-        pip install pylint
         cd eia
-        pylint --fail-under 0 *.py
+        pylint --fail-under 10 *.py
 
     - name: Run offline tests
       run: |
+        pytest --durations=10
+
+  network:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60 # hard stop on a hung download
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: requirements.txt
+
+    - name: Install packages
+      run: |
+        pip install --upgrade pip
         pip install . pytest
-        pytest
 
     - name: Run network tests
       env:
         EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
       run: |
-        pytest -m network
+        pytest -m network --durations=10
