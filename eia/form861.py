@@ -57,8 +57,18 @@ Caveats
   and D for revenue, but only parts A, B and D for sales and customers,
   because part C delivers energy also reported in part B.
 
+- Utility `99999` ("Adjustment {year}") rows are EIA's state, service type
+  and balancing authority adjustments for non-respondents and
+  customer-sited respondents. They add to the reported utilities (values
+  can be negative) and do not replace any row: with them, the sum of parts
+  A, B and D equals the state totals of `eia.Form861mSales` (checked for
+  2018 to 2025: within 0.2% in 2018 and exactly from 2019; without them,
+  US sales are 0.9% to 4% low). Include them in state totals and exclude
+  them from utility-level analysis.
+
 - EIA's withheld (`88888`) and adjustment (`99999`) utilities can report
-  several rows with the same key; their values are summed.
+  several rows with the same key; because the rows add, their values are
+  summed.
 
 See also
 --------

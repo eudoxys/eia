@@ -78,3 +78,16 @@ def test_live():
     territory = Form861Territory(year)
     assert territory.index.is_unique and len(territory) > 10000
     assert Form861BA(year).index.is_unique
+
+@pytest.mark.network
+def test_live_adjustments():
+    """Adjustment (99999) rows add to reported sales: parts A, B and D sum to the Form 861m state totals"""
+    # pylint: disable=import-outside-toplevel
+    from eia.form861msales import Form861mSales
+    year = dt.datetime.now().year - 2
+    sales = Form861Sales(year).reset_index()
+    sales = sales[sales["part"].isin(["A","B","D"])].groupby("state")["tot_energy_mwh"].sum()
+    monthly = Form861mSales(year).reset_index().groupby("state")["tot_energy_mwh"].sum()
+    both = pd.concat([sales,monthly],axis=1,keys=["annual","monthly"]).dropna()
+    assert len(both) >= 50
+    assert ((both["annual"]/both["monthly"]-1).abs() < 0.005).all(), "state totals do not match"

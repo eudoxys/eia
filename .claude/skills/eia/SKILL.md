@@ -119,7 +119,10 @@ Form860(2023, sectors=[6, 7])[["plant_name", "naics", "ba", "td_owner_name"]]
   `utility_name`, `ownership`, `data_type`, and
   `{res,com,ind,tra,tot}_{revenue_kusd,energy_mwh,customers_qty}`.
   State sales and customer totals sum parts A, B and D only (part C is
-  delivery of energy also reported in part B). Rows of withheld (`88888`)
+  delivery of energy also reported in part B). Adjustment (`99999`) rows add
+  to the reported utilities (EIA imputations for non-respondents and
+  customer-sited respondents): include them in state totals, exclude them
+  from utility-level analysis. Rows of withheld (`88888`)
   and adjustment (`99999`) utilities that share a key are summed.
 - `Form861BA(year, *, states=None, bas=None)`: index (`timestamp`, `ba`,
   `state`); columns `ba_id`, `ba_name`.
