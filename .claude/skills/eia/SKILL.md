@@ -1,6 +1,6 @@
 ---
 name: eia
-description: Retrieve US EIA electricity data (Forms 860m, 861m, 923, 930 and the 861m sales/revenue table) as pandas data frames with the eudoxys `eia` package. Use when a task calls for generator inventories, small-scale solar, retail sales, monthly net generation by BA/plant/fuel, or hourly BA load, generation, interchange or fuel mix.
+description: Retrieve US EIA electricity data (Forms 860m, 860, 861m, 861, 923, 930 and the 861m sales/revenue table) as pandas data frames with the eudoxys `eia` package. Use when a task calls for generator inventories, annual plant data (sector, NAICS, T&D owner), utility service territories, annual retail sales by utility, balancing authorities by state, small-scale solar, monthly retail sales, monthly net generation by BA/plant/fuel, or hourly BA load, generation, interchange or fuel mix.
 ---
 
 # eia: EIA form data accessor
@@ -24,6 +24,10 @@ Python 3.11 or later. Dependencies: `pandas`, `openpyxl`, `requests`,
 | Data needed | Class | Resolution | Coverage |
 |---|---|---|---|
 | Generator inventory (operating, planned, retired units ≥1 MW) | `Form860m` | one month snapshot, per generator | 2015 → present |
+| Annual plant data: sector, primary purpose NAICS, BA, T&D system owner | `Form860` | annual, per plant | 2013 → latest release |
+| Counties in which each utility has distribution equipment | `Form861Territory` | annual, per utility × state × county | 2016 → latest release |
+| Annual retail revenue, sales, customers by utility, state, BA, part, sector | `Form861Sales` | annual, per utility × state × BA × part × service | 2016 → latest release |
+| Balancing authorities operating in each state | `Form861BA` | annual, per BA × state | 2016 → latest release |
 | Small-scale (<1 MW) solar capacity and energy by state and sector | `Form861m` | monthly, per state | 2017 → present |
 | Retail sales, revenue, customers, price by state and sector | `Form861mSales` | monthly, per state | full EIA table |
 | Net generation by state, BA and fuel, or by plant | `Form923` | monthly | 2008 → present |
@@ -34,6 +38,7 @@ All classes import from the package root:
 
 ```python
 from eia import Form860m, Form861m, Form861mSales, Form923, Form930, Form930Fuel
+from eia import Form860, Form861Territory, Form861Sales, Form861BA
 ```
 
 Every class is also available from the `eia` command line (see *Command
@@ -44,6 +49,9 @@ line* below); use the Python API when you need the data frame itself.
 - Signature `Form(year, month=None, *, <filters>, raw=False, refresh=False)`.
   Only `year` and `month` are positional; pass everything else by keyword.
   `Form930`/`Form930Fuel` require `respondent=`. `Form860m` requires `month`.
+  The annual forms (`Form860`, `Form861Territory`, `Form861Sales`,
+  `Form861BA`) require `month=None`; their `timestamp` is the start of the
+  data year.
 - `year`/`month` accept `int` or numeric `str`; `month` also accepts names
   such as `"Jul"`. `month=None` returns the whole year.
 - Filters accept one value or a list; `None` means all.
@@ -79,6 +87,47 @@ line* below); use the Python API when you need the data frame itself.
 gen = Form860m(2024, 6)                       # operating fleet, June 2024
 gen.groupby(["state", "fuel"])["nameplate_mw"].sum()
 planned = Form860m(2024, 6, subset="Planned")
+```
+
+### `Form860(year, month=None, *, states=None, sectors=None, plants=None, raw=False, refresh=False)`
+
+- Form 860 Schedule 2 (`2___Plant_Y{year}.xlsx`), 2013 onward. `month` must
+  be `None`.
+- Index (`timestamp`, `plant`). Columns: `utility`, `utility_name`,
+  `plant_name`, `street`, `city`, `state`, `zip`, `county`, `latitude`,
+  `longitude`, `nerc`, `ba`, `ba_name`, `naics` (primary purpose, text),
+  `regulatory`, `sector`, `sector_name`, `td_owner`, `td_owner_name`,
+  `td_owner_state` (transmission or distribution system owner, usually the
+  utility serving an industrial host), `grid_kv`, `grid2_kv`, `grid3_kv`.
+- Sector codes: 1 Electric Utility, 2 IPP Non-CHP, 3 IPP CHP, 4 Commercial
+  Non-CHP, 5 Commercial CHP, 6 Industrial Non-CHP, 7 Industrial CHP.
+
+```python
+Form860(2023, sectors=[6, 7])[["plant_name", "naics", "ba", "td_owner_name"]]
+```
+
+### `Form861Territory`, `Form861Sales`, `Form861BA` (annual Form 861)
+
+- Read from the annual Form 861 zip file (downloaded once per year and
+  cached), 2016 onward. `month` must be `None`.
+- `Form861Territory(year, *, states=None, utilities=None)`: index
+  (`timestamp`, `utility`, `state`, `county`); column `utility_name`.
+  Counties where a utility has distribution equipment, so several utilities
+  can serve one county.
+- `Form861Sales(year, *, states=None, bas=None, utilities=None)`: index
+  (`timestamp`, `utility`, `state`, `ba`, `part`, `service`); columns
+  `utility_name`, `ownership`, `data_type`, and
+  `{res,com,ind,tra,tot}_{revenue_kusd,energy_mwh,customers_qty}`.
+  State sales and customer totals sum parts A, B and D only (part C is
+  delivery of energy also reported in part B). Rows of withheld (`88888`)
+  and adjustment (`99999`) utilities that share a key are summed.
+- `Form861BA(year, *, states=None, bas=None)`: index (`timestamp`, `ba`,
+  `state`); columns `ba_id`, `ba_name`.
+
+```python
+sales = Form861Sales(2023, states="TX")
+sales.groupby(level="utility")["ind_energy_mwh"].sum()
+Form861Territory(2023, states="DE")
 ```
 
 ### `Form861m(year, month=None, *, raw=False, refresh=False)`
@@ -194,6 +243,10 @@ the options it accepts and ignores the rest.
 | Subcommand | Class | Form-specific options |
 |---|---|---|
 | `bulk_generation` | `Form860m` | `--subset` |
+| `plant_inventory` | `Form860` | `--state`, `--sector`, `--plant` |
+| `service_territory` | `Form861Territory` | `--state`, `--utility` |
+| `retail_sales` | `Form861Sales` | `--state`, `--ba`, `--utility` |
+| `balancing_authorities` | `Form861BA` | `--state`, `--ba` |
 | `distributed_generation` | `Form861m` | |
 | `customer_demand` | `Form861mSales` | |
 | `generation_monthly` | `Form923` | `--state`, `--ba`, `--fuel`, `--plant`, `--by {ba,plant}`, `--no-increments` |
@@ -208,6 +261,8 @@ take comma-separated values, e.g. `--fuel NG,WAT` or `--plant 6099,286`.
 eia distributed_generation -y 2020 -m 8 -o dg_2020_08.csv
 eia generation_monthly -y 2020 -m 8 --ba CISO --fuel NG,WAT
 eia region_fuel_hourly --respondent BPAT -y 2020 -m 8
+eia plant_inventory -y 2023 --state KY --sector 7
+eia retail_sales -y 2023 --state DE --utility 5027
 ```
 
 `.xlsx` output names the sheet after the form class and writes UTC
@@ -224,6 +279,8 @@ timestamps without a time zone (Excel does not store time zones).
 - Slow or flaky connections: `eia.set_download_options(timeout=...,
   retries=...)` or the `EIA_TIMEOUT`/`EIA_RETRIES` environment variables
   (defaults 300 s and 3 retries).
+- `no zip file found at any of ...` (annual forms): EIA has not released
+  that year yet (EIA redirects missing files to an HTML page).
 - `BadZipFile` or `unable to read ... deleting invalid cache file`: EIA
   returned an HTML error page instead of a workbook; the bad cache file is
   removed automatically, so retry later or with `refresh=True`.

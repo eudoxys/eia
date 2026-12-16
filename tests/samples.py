@@ -165,3 +165,82 @@ def write_cache_files(cachedir:str):
         os.makedirs(os.path.join(base,"form930",route))
         pd.DataFrame(form930_records(2020,8,"CAL",column,codes)).to_csv(
             os.path.join(base,"form930",route,"CAL-2020-08.csv.gz"),index=False,compression="gzip")
+
+FORM860_PLANTS = [
+    {"Utility ID":"195","Utility Name":"Utility","Plant Code":"2","Plant Name":"Dam","State":"AL",
+        "County":"Tuscaloosa","Latitude":"33.4","Longitude":"-87.3","Balancing Authority Code":"SOCO",
+        "Primary Purpose (NAICS Code)":"22","Sector":"1","Sector Name":"Electric Utility",
+        "Transmission or Distribution System Owner ID":"195",
+        "Transmission or Distribution System Owner":"Utility","Grid Voltage (kV)":"115"},
+    {"Utility ID":"900","Utility Name":"Mill Co","Plant Code":"10017","Plant Name":"Mill","State":"VA",
+        "County":"King William","Latitude":"37.5","Longitude":"-76.8","Balancing Authority Code":"PJM",
+        "Primary Purpose (NAICS Code)":"322","Sector":"7","Sector Name":"Industrial CHP",
+        "Transmission or Distribution System Owner ID":"19876",
+        "Transmission or Distribution System Owner":"Virginia Electric & Power Co",
+        "Grid Voltage (kV)":""},
+    ]
+"""Plants in the sample Form 860 plant file (EIA column names)"""
+
+def _workbook(sheets:dict[str,list[list]]) -> bytes:
+    """Excel workbook with the given rows (no header) in each sheet"""
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer,engine="openpyxl") as writer:
+        for name,rows in sheets.items():
+            pd.DataFrame(rows).to_excel(writer,sheet_name=name,index=False,header=False)
+    return buffer.getvalue()
+
+def _zip(files:dict[str,bytes]) -> bytes:
+    """Zip file with the given members"""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer,"w") as fh:
+        for name,content in files.items():
+            fh.writestr(name,content)
+    return buffer.getvalue()
+
+def form860_zip(year:int) -> bytes:
+    """Form 860 zip file with a plant workbook (one title row above the header)"""
+    from eia.form860 import Form860 # pylint: disable=import-outside-toplevel
+    columns = list(Form860.COLUMNS)
+    rows = [[f"{year} Form EIA-860 Data - Schedule 2"]+[""]*(len(columns)-1), columns] \
+        + [[x.get(c,"") for c in columns] for x in FORM860_PLANTS]
+    return _zip({f"2___Plant_Y{year}.xlsx":_workbook({"Plant":rows}),
+        f"3_1_Generator_Y{year}.xlsx":b"other file"})
+
+def form861_zip(year:int) -> bytes:
+    """Form 861 zip file with service territory, sales, and balancing authority workbooks
+
+    Sales rows: utility 5027 (DE, PJM) parts A and C with 10 and 20 MWh of
+    industrial sales, and two withheld utility 88888 rows (TX, ERCO) with 1
+    and 2 MWh that share a key; a footnote row ends the sheet.
+    """
+    territory = {"Counties_States":[["Data Year","Utility Number","Utility Name","State","County"],
+            [year,5027,"Delmarva Power","DE","Kent"],[year,5027,"Delmarva Power","DE","Sussex"],
+            [year,3732,"Town of Clayton - (DE)","DE","Kent"]],
+        "Counties_Territories":[["Data Year","Utility Number","Utility Name","State","County"],
+            [year,15497,"PREPA","PR","Adjuntas"]]}
+    sectors = ["RESIDENTIAL","COMMERCIAL","INDUSTRIAL","TRANSPORTATION","TOTAL"]
+    keys = ["Data Year","Utility Number","Utility Name","Part","Service Type",
+        "Data Type\nO = Observed\nI = Imputed","State","Ownership","BA Code"]
+    top = ["Utility Characteristics"]+[""]*8 + [x for s in sectors for x in [s,"",""]]
+    middle = [""]*9 + ["Revenues","Sales","Customers"]*5
+    header = keys + ["Thousand Dollars","Megawatthours","Count"]*5
+    def row(utility,name,part,service,state,ba,ind):
+        values = [1,2,3, 1,2,3, 1,ind,3, 0,0,0, 3,2+ind,9]
+        return [year,utility,name,part,service,"O",state,"Investor Owned",ba]+values
+    states = [top,middle,header,
+        row(5027,"Delmarva Power","A","Bundled","DE","PJM",10),
+        row(5027,"Delmarva Power","C","Delivery","DE","PJM",20),
+        row(88888,"Withheld","D","Bundled","TX","ERCO",1),
+        row(88888,"Withheld","D","Bundled","TX","ERCO",2),
+        ["To calculate a state or the US total, sum Parts (A,B,C & D)"]+[""]*23]
+    territories = [top,middle,header,row(15497,"PREPA","A","Bundled","PR","",5)]
+    balancing = [["Data Year","BA ID","BA Code","State","Balancing Authority Name"],
+        [year,14725,"PJM","DE","PJM Interconnection, LLC"],
+        [year,5723,"ERCO","TX","Electric Reliability Council of Texas, Inc."]]
+    return _zip({
+        f"Service_Territory_{year}.xlsx":_workbook(territory),
+        f"Sales_Ult_Cust_{year}.xlsx":_workbook({"States":states,"Territories":territories,
+            "Decoupled":[["other"]]}),
+        f"Sales_Ult_Cust_CS_{year}.xlsx":_workbook({"States":[["customer sited"]]}),
+        f"Balancing_Authority_{year}.xlsx":_workbook({"Balancing Authority":balancing}),
+        })

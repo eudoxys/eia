@@ -8,15 +8,19 @@ Syntax
 
     eia [-y YEAR] [-m MONTH] [-r|--respondent RESPONDENT] [--subset SUBSET]
         [--state STATES] [--ba BAS] [--fuel FUELS] [--plant PLANTS]
+        [--sector SECTORS] [--utility UTILITIES]
         [--by {ba,plant}] [--no-increments]
         [-o|--output OUTPUT] [--raw] [--refresh]
         [-h|--help] [--warning] [--debug]
         [-f|--format {csv,gzip,zip,xlsx}]
-        {bulk_generation,customer_demand,distributed_generation,
-         generation_monthly,region_hourly,region_fuel_hourly,help}
+        {balancing_authorities,bulk_generation,customer_demand,
+         distributed_generation,generation_monthly,plant_inventory,
+         region_hourly,region_fuel_hourly,retail_sales,service_territory,help}
 
 Positional arguments
 --------------------
+
+- `balancing_authorities`: EIA Form 861 annual balancing authorities by state
 
 - `bulk_generation`: EIA Form 860m generator inventory
 
@@ -27,11 +31,20 @@ Positional arguments
 - `generation_monthly`: EIA Form 923 monthly net generation by balancing
   authority or by plant, prime mover, and fuel
 
+- `plant_inventory`: EIA Form 860 annual plant data (sector, primary purpose
+  NAICS code, balancing authority, and transmission or distribution system
+  owner)
+
 - `region_hourly`: EIA Form 930 hourly load, net generation, and interchange
   by balancing authority or region (requires `--respondent`)
 
 - `region_fuel_hourly`: EIA Form 930 hourly net generation by energy source
   by balancing authority or region (requires `--respondent`)
+
+- `retail_sales`: EIA Form 861 annual retail revenue, sales, and customers by
+  utility, state, balancing authority, and sector
+
+- `service_territory`: EIA Form 861 annual counties served by each utility
 
 - `help`: get online help
 
@@ -56,16 +69,23 @@ Optional arguments
   see `eia.Form930.respondents()`)
 
 - `--state STATES`, `--states STATES`: select states, comma separated
-  (`generation_monthly`)
+  (`generation_monthly`, `plant_inventory`, `service_territory`,
+  `retail_sales`, `balancing_authorities`)
 
 - `--ba BAS`, `--bas BAS`: select balancing authorities, comma separated
-  (`generation_monthly`)
+  (`generation_monthly`, `retail_sales`, `balancing_authorities`)
 
 - `--fuel FUELS`, `--fuels FUELS`: select fuel or energy source codes, comma
   separated (`generation_monthly` and `region_fuel_hourly`)
 
 - `--plant PLANTS`, `--plants PLANTS`: select EIA plant ids, comma separated
-  (`generation_monthly`)
+  (`generation_monthly`, `plant_inventory`)
+
+- `--sector SECTORS`, `--sectors SECTORS`: select EIA plant sector codes,
+  comma separated (`plant_inventory`; e.g., `6,7` for industrial plants)
+
+- `--utility UTILITIES`, `--utilities UTILITIES`: select EIA utility ids,
+  comma separated (`service_territory`, `retail_sales`)
 
 - `--by {ba,plant}`: aggregate by balancing authority (default) or by plant,
   prime mover, and fuel (`generation_monthly`)
@@ -91,6 +111,18 @@ Currently supported forms are
 
 - `eia.form860m.Form860m`: Monthly inventory of generators of 1 MW or more
 
+- `eia.form860.Form860`: Annual plant data (Form 860 Schedule 2), including
+  sector, primary purpose NAICS code, and transmission or distribution
+  system owner (2013 onward)
+
+- `eia.form861.Form861Territory`: Annual counties in which each utility has
+  distribution equipment (2016 onward)
+
+- `eia.form861.Form861Sales`: Annual retail revenue, sales, and customers by
+  utility, state, balancing authority, part, and sector (2016 onward)
+
+- `eia.form861.Form861BA`: Annual balancing authorities by state (2016 onward)
+
 - `eia.form861m.Form861m`: Small-scale (under 1 MW) solar capacity and energy by state and sector
 
 - `eia.form861msales.Form861mSales`: Monthly retail sales, revenue, customers, and price by state and sector
@@ -115,13 +147,15 @@ All forms follow the same conventions:
 - `Form(year, month=None, *, <filters>, raw=False, refresh=False)`: `year`
   and `month` are the only positional arguments; filters and options are
   keyword-only. Form 930 requires `respondent=` (e.g.,
-  `Form930(2020,8,respondent="CAL")`). `Form860m` requires `month`.
+  `Form930(2020,8,respondent="CAL")`). `Form860m` requires `month`. The
+  annual forms (`Form860`, `Form861Territory`, `Form861Sales`, `Form861BA`)
+  require `month=None`, and their `timestamp` is the start of the data year.
 
 - `year` and `month` accept an `int` or a numeric `str`; `month` also accepts
   a name or abbreviation. `month=None` selects the whole year.
 
-- Filters (`states`, `bas`, `fuels`, `plants`) accept one value or a list;
-  `None` selects all.
+- Filters (`states`, `bas`, `fuels`, `plants`, `sectors`, `utilities`) accept
+  one value or a list; `None` selects all.
 
 - The index starts with `timestamp`, the tz-aware UTC beginning of the month
   or hour, followed by the natural keys of a row (e.g., `state`, `ba`,
@@ -300,6 +334,8 @@ except _PackageNotFoundError: # running from a source tree that is not installed
 
 from eia.cli import main
 from eia.form860m import Form860m
+from eia.form860 import Form860
+from eia.form861 import Form861Territory, Form861Sales, Form861BA
 from eia.form861m import Form861m
 from eia.form930 import Form930, Form930Fuel
 from eia.form923 import Form923

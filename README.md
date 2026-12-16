@@ -5,6 +5,13 @@ Access the following EIA Form data
 
   - Form 860m: Monthly inventory of generators of 1 MW or more
 
+  - Form 860: Annual plant data, including sector, primary purpose NAICS
+    code, balancing authority, and transmission or distribution system owner
+
+  - Form 861: Annual utility service territories (counties), retail sales,
+    revenue, and customers by utility, state, balancing authority, and
+    sector, and balancing authorities by state
+
   - Form 861m: Monthly small-scale (under 1 MW) solar capacity and generation
     by state and sector
 
@@ -47,6 +54,16 @@ Administration in August 2020 (Form 930)
 
     eia region_fuel_hourly --respondent BPAT --year 2020 --month 8
 
+Industrial CHP plants in Kentucky in 2023 (Form 860), and the counties
+served by each Delaware utility in 2023 (Form 861)
+
+    eia plant_inventory --year 2023 --state KY --sector 7
+    eia service_territory --year 2023 --state DE
+
+Industrial retail sales by utility in Texas in 2023 (Form 861)
+
+    eia retail_sales --year 2023 --state TX
+
 ### Python code
 
     from eia import Form861m
@@ -76,6 +93,15 @@ in August 2020 (Form 930)
     from eia import Form930Fuel
     Form930Fuel(2020,8,respondent="BPAT")
 
+Annual plant data, utility service territories, retail sales, and
+balancing authorities (Forms 860 and 861)
+
+    from eia import Form860, Form861Territory, Form861Sales, Form861BA
+    Form860(2023,sectors=[6,7])
+    Form861Territory(2023,states="DE")
+    Form861Sales(2023,states="DE")[["utility_name","ind_energy_mwh"]]
+    Form861BA(2023)
+
 More complete scripts are in [`examples/`](examples/).
 
 ## Conventions
@@ -86,11 +112,13 @@ to the others:
 - **Signature:** `Form(year, month=None, *, <filters>, raw=False,
   refresh=False)`. Only `year` and `month` are positional; everything else is
   keyword-only. Form 930 requires `respondent=`, e.g.,
-  `Form930(2020,8,respondent="CAL")`. `Form860m` requires `month`.
+  `Form930(2020,8,respondent="CAL")`. `Form860m` requires `month`. The
+  annual forms (`Form860`, `Form861Territory`, `Form861Sales`, `Form861BA`)
+  require `month=None`; their `timestamp` is the start of the data year.
 - **Period:** `year` and `month` accept an `int` or a numeric `str` (`month`
   also accepts a name such as `"Aug"`). `month=None` selects the whole year.
-- **Filters** (`states`, `bas`, `fuels`, `plants`) accept one value or a
-  list; `None` selects all.
+- **Filters** (`states`, `bas`, `fuels`, `plants`, `sectors`, `utilities`)
+  accept one value or a list; `None` selects all.
 - **Index:** `timestamp` (tz-aware UTC, beginning of the month or hour)
   followed by the natural keys of a row, e.g., `(timestamp, state, ba, fuel)`
   for Form 923 and `(timestamp, plant, generator)` for Form 860m. Form 930
@@ -105,6 +133,13 @@ to the others:
 
 ## Notes
 
+- **Forms 860 and 861 (annual)** are read from EIA's annual zip files:
+  Form 860 from 2013 and Form 861 from 2016 (earlier Form 861 releases are
+  Excel 97 workbooks with other headers). The Form 861 service territory
+  lists the counties in which a utility has distribution equipment, so
+  several utilities can serve one county. In Form 861 retail sales, state
+  totals of sales and customers sum parts A, B and D only (part C delivers
+  energy also reported in part B). EIA's early-release files are not read.
 - **Form 923** covers 2008 onward. Recent years are preliminary until EIA
   finalizes them. Net generation can be negative (e.g., pumped storage and
   batteries). Rows for plant `99999` are EIA's state-fuel level increment

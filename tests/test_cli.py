@@ -6,6 +6,8 @@ import pandas as pd
 import pytest
 from eia import cli
 from eia.form860m import Form860m
+from eia.form860 import Form860
+from eia.form861 import Form861Territory, Form861Sales, Form861BA
 from eia.form861m import Form861m
 from eia.form861msales import Form861mSales
 from eia.form923 import Form923
@@ -19,6 +21,10 @@ import samples
     ("generation_monthly",Form923),
     ("region_hourly",Form930),
     ("region_fuel_hourly",Form930Fuel),
+    ("plant_inventory",Form860),
+    ("service_territory",Form861Territory),
+    ("retail_sales",Form861Sales),
+    ("balancing_authorities",Form861BA),
     ])
 def test_subcommand_form(command,form):
     """Each subcommand uses the right form class"""
@@ -39,6 +45,23 @@ def test_bulk_generation_subset(make_stub,run_cli):
     assert code == cli.E_OK, err
     assert called[0]["subset"] == "Planned"
     assert called[0]["year"] == 2020 and called[0]["month"] == 8
+
+def test_plant_inventory(make_stub,run_cli):
+    """plant_inventory passes year, states, sectors, and plants to Form860"""
+    called = []
+    code,_,err = run_cli("plant_inventory",recorder(make_stub,Form860,called),
+        "-y","2023","--state","KY,TN","--sector","6,7","--plants","10017")
+    assert code == cli.E_OK, err
+    assert called == [{"year":2023,"month":None,"states":["KY","TN"],"sectors":[6,7],
+        "plants":[10017],"raw":False,"refresh":False}]
+
+def test_retail_sales(make_stub,run_cli):
+    """retail_sales passes states, bas, and utilities to Form861Sales"""
+    called = []
+    code,_,err = run_cli("retail_sales",recorder(make_stub,Form861Sales,called),
+        "-y","2023","--ba","PJM","--utility","5027,3732")
+    assert code == cli.E_OK, err
+    assert called[0]["bas"] == ["PJM"] and called[0]["utilities"] == [5027,3732]
 
 @pytest.mark.parametrize("option,month",[("--region","8"),("--respondent","Aug")])
 def test_region_hourly(make_stub,run_cli,option,month):
