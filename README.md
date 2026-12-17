@@ -1,5 +1,6 @@
 [![Validation](https://github.com/eudoxys/eia/actions/workflows/validate.yaml/badge.svg)](https://github.com/eudoxys/eia/actions/workflows/validate.yaml)
 [![Documentation](https://github.com/eudoxys/eia/actions/workflows/deploy-pages.yaml/badge.svg)](https://github.com/eudoxys/eia/actions/workflows/deploy-pages.yaml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fwww.eudoxys.com%2Feia%2Fcoverage%2Fbadge.json)](https://www.eudoxys.com/eia/coverage/)
 
 Access the following EIA Form data
 
@@ -194,6 +195,16 @@ this repository. To make it available in other projects, copy the folder:
 
     mkdir -p ~/.claude/skills
     cp -r .claude/skills/eia ~/.claude/skills/
+
+## Test coverage
+
+    pip install pytest-cov
+    pytest --cov --cov-report=html   # report in htmlcov/
+
+CI measures coverage of the offline tests on every push and pull request to
+`main` (job summary and `coverage-report` artifact of the Validation
+workflow). The report for `main` is published at
+https://www.eudoxys.com/eia/coverage/ and feeds the Coverage badge above.
 
 ## Issues
 

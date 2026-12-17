@@ -28,6 +28,9 @@ First public release. Changes since the initial import:
   API key is needed for those months; regions are summed from their
   balancing authorities, and both classes share one download and cache of
   each file.
+- Test coverage measured in CI and published with the documentation at
+  https://www.eudoxys.com/eia/coverage/, with a Coverage badge in the
+  README (#58).
 
 ### Changed
 
