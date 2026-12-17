@@ -32,7 +32,8 @@ See https://www.eudoxys.com/eia
 
 ## Installation
 
-    pip install git+https://github.com/eudoxys/eia
+    pip install eudoxys
+    epm install eia 
 
 ## Examples
 
