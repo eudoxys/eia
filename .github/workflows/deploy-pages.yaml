@@ -1,12 +1,25 @@
 name: Documentation
 
 on:
+  # Code, requirements.txt and pyproject.toml changes also trigger Validation,
+  # so their docs are published by the workflow_run below, together with that
+  # commit's coverage report (one deploy per push, docs only for passing code).
+  # Push triggers only for files Validation does not watch.
   push:
+    branches: [ main ]
+    paths:
+      - "Makefile"
+      - ".github/workflows/deploy-pages.yaml"
+  # docs (pdoc reads the package docstrings) and coverage after Validation passes on main
+  workflow_run:
+    workflows: [ "Validation" ]
+    types: [ completed ]
     branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read # download the coverage report artifact
   pages: write
   id-token: write
 
@@ -17,7 +30,10 @@ concurrency:
 jobs:
 
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    # the weekly network-only Validation run also completes on main; skip
+    # it unless it succeeded (its report would be absent, so the fallback is used)
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
 
     steps:
     - uses: actions/checkout@v5
@@ -25,7 +41,9 @@ jobs:
     - name: Setup python
       uses: actions/setup-python@v7
       with:
-        python-version: 3.12
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: requirements.txt
 
     - name: Install packages
       run: |
@@ -35,6 +53,23 @@ jobs:
 
     - name: Build documentation
       run: make docs
+
+    - name: Add coverage report
+      # coverage-report artifact of the Validation run that triggered this one,
+      # else of the latest successful Validation run on main;
+      # served at /coverage/ (badge.json feeds the README badge)
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ github.event.workflow_run.id }}
+      run: |
+        run=${RUN_ID:-$(gh run list -R "$GITHUB_REPOSITORY" -w validate.yaml -b main -s success -L 1 --json databaseId -q '.[0].databaseId')}
+        if ! gh run download "$run" -R "$GITHUB_REPOSITORY" -n coverage-report -D coverage-report; then
+          # scheduled network-only runs upload no report: use the latest one that did
+          run=$(gh run list -R "$GITHUB_REPOSITORY" -w validate.yaml -b main -s success -e push -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n coverage-report -D coverage-report
+        fi
+        mv coverage-report/htmlcov docs/coverage
 
     - name: Configure pages
       uses: actions/configure-pages@v5
@@ -46,7 +81,7 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
