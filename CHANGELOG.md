@@ -31,12 +31,19 @@ First public release. Changes since the initial import:
 
 ### Changed
 
+- CI (#20): pylint must score 10.00 (`--fail-under 10`); pylint and the
+  offline tests run on Python 3.11, 3.12 and 3.13 with
+  `actions/setup-python@v7`; the tests that download from EIA run weekly
+  and on demand (with the `EIA_API_KEY` secret) instead of on every push;
+  Form 923 is tested offline on reduced copies of real EIA files in
+  `eia/_test/data/`. The tests are no longer installed with the package.
+
 - Form 930 data start in January 2019 for both `Form930` and `Form930Fuel`,
   the first month the EIA API v2 serves (previously July 2015 and July
   2018, which returned empty frames); earlier years raise `ValueError` (#48).
   Earlier months are now read from the six-month files instead (#50, above).
 - The test suite uses `pytest` (#21). Tests are split by module under
-  `tests/test_*.py`, run offline by default against small synthetic EIA
+  `eia/_test/test_*.py` (moved from `tests/`, #20), run offline by default against small synthetic EIA
   workbooks and API responses, and the tests that download data from EIA
   are marked `network` (run them with `pytest -m network`).
 - **Breaking:** consistent public API across all forms (#19). Every form

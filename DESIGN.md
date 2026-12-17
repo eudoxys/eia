@@ -328,37 +328,45 @@ version before `eia` can be uploaded (#2).
 
 ## 10. Packaging and release
 
-- **Distribution name.** `eia` is taken on PyPI (#1). Proposed:
-  distribution `eudoxys-eia`. Open decision: keep import name `eia` (clashes
-  with the existing `eia` package if both are installed) or move to a
-  namespace (`eudoxys.eia`).
+- **Distribution.** `eia` is distributed only through `epm` (the Eudoxys
+  Package Manager), which installs it from GitHub; it is not built for or
+  published to PyPI (#20). (`eia` is taken on PyPI (#1), so a PyPI release
+  would have needed another distribution name.)
 - **Metadata.** PEP 621 in `pyproject.toml`; PEP 639 `license = "MIT"`;
   dependencies listed statically rather than via `requirements.txt` (#20).
 - **Version.** Single source in `pyproject.toml`; `eia.__version__` from
   `importlib.metadata`. Semantic versioning; `0.x` until §5.2 is stable.
-- **Release.** Tag `vX.Y.Z` → CI builds sdist/wheel, runs `twine check`, and
-  publishes with PyPI trusted publishing. `CHANGELOG.md` updated per release.
+- **Release.** `main` is the release `epm` installs; `CHANGELOG.md` is
+  updated per release. There is no build, `twine check`, or publishing
+  workflow (#20).
 
 ## 11. Testing and CI
 
 **Target layout (#18, #19):**
 
-- `pytest`, with tests under `tests/` named `test_*.py` (one file per form,
-  plus `test_base.py`, `test_cli.py`, and `test_conventions.py`). *Done
-  (#21).*
+- `pytest`, with tests under `eia/_test/` named `test_*.py` (one file per
+  form, plus `test_base.py`, `test_cli.py`, and `test_conventions.py`).
+  *Done (#21); moved from `tests/` to `eia/_test/`, the Eudoxys package
+  layout (#20).*
 - **Offline unit tests** (default): small synthetic EIA workbooks, zip files,
-  and API responses, built by `tests/samples.py` and served by mocking
+  and API responses, built by `eia/_test/samples.py` and served by mocking
   `requests.get`. They cover parsing, normalisation, column names, period
   validation, cache behaviour, and every CLI subcommand and output format.
-  `tests/conftest.py` gives every offline test an empty cache folder. *Done
-  (#21); the samples are generated in code rather than stored under
-  `tests/data/`, so no binary fixtures are committed.*
+  `eia/_test/conftest.py` gives every offline test an empty cache folder.
+  *Done (#21).*
+- **Offline tests on real EIA data:** reduced copies of two real Form 923
+  zip files (a final year and a year in progress) in `eia/_test/data/`,
+  served at the URLs where EIA publishes them, so the Form 923 parsing path
+  is tested on real data without downloading from EIA. The copies keep only
+  the columns `Form923` reads; `eia/_test/data/README.md` gives their
+  provenance and the script that makes them. *Done (#20).*
 - **Live tests** marked `@pytest.mark.network`, deselected by default and run
   with `pytest -m network`. They detect EIA layout or URL changes. *Marked
-  (#21); running them on a schedule (not on every push) with `EIA_API_KEY`
-  from repository secrets is still open (#20).*
-- CI matrix: Python 3.11–3.13; `pylint --fail-under` set to the current
-  score and raised over time.
+  (#21); run weekly (Mondays) and on demand by the `network` job of
+  `validate.yaml`, not on every push, with `EIA_API_KEY` from the
+  repository secret of that name (#20).*
+- CI matrix: Python 3.11–3.13 for pylint and the offline tests on every
+  push and pull request; `pylint --fail-under 10`. *Done (#20).*
 - Usage examples live in `examples/`, not in `__main__` blocks of the
   package modules (some import matplotlib, which is not a dependency).
   *Done (#23).*

@@ -52,6 +52,7 @@ import pandas as pd
 
 from eia.base import FormBase, cache_entry, check_year, check_month, check_bool, check_choice, \
     check_published, check_list, download_first
+from eia.form860 import read_text_cache
 
 class Form923(FormBase):
     """Form923 DataFrame
@@ -235,12 +236,9 @@ class Form923(FormBase):
         as strings (cached).
         """
         cache = cache_entry("form923",f"{year}-raw.csv.gz",version=1)
-        if cache.exists() and not refresh:
-            try:
-                return pd.read_csv(cache.pathname,dtype=str,keep_default_na=False,na_values=[""])
-            except Exception as err: # pylint: disable=broad-exception-caught
-                warn(f"{cache.pathname=} {err=} - regenerating cache")
-                cache.delete()
+        df = None if refresh else read_text_cache(cache)
+        if df is not None:
+            return df
 
         # download from EIA
         try:
@@ -254,7 +252,8 @@ class Form923(FormBase):
             names = [x for x in fh.namelist() if re.match(prefix,x) and x.endswith(".xlsx")]
             if not names:
                 raise RuntimeError(f"no file matching {prefix=} found for {year=}")
-            df = pd.read_excel(fh.open(names[0]),skiprows=5,dtype=str)
+            with fh.open(names[0]) as member:
+                df = pd.read_excel(member,skiprows=5,dtype=str)
 
         # save data to cache
         df.to_csv(cache.pathname,index=False,header=True,compression="gzip")

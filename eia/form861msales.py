@@ -16,7 +16,7 @@ import pandas as pd
 from eia.base import FormBase, cache_entry, check_year, check_month, check_bool, \
     check_published, download
 
-_cache = None
+_cache = None # pylint: disable=invalid-name # module state, set by _load()
 """@private In-process cache of the sales and revenue table"""
 
 class Form861mSales(FormBase):
@@ -193,7 +193,7 @@ class Form861mSales(FormBase):
         return data
 
 
-class HS861m(Form861mSales):
+class HS861m(Form861mSales): # pylint: disable=too-many-ancestors
     """Deprecated: use `Form861mSales`
 
     `HS861m` is the former name of `Form861mSales` and is kept so that
@@ -215,7 +215,7 @@ class HS861m(Form861mSales):
     `month` selection).
     """
 
-    def __init__(
+    def __init__( # pylint: disable=super-init-not-called # wraps a Form861mSales instance
         self,
         year:int|str|None=None,
         month:int|str|None=None,
@@ -234,4 +234,4 @@ class HS861m(Form861mSales):
             data = data.rename_axis(index={"timestamp":"date"})
             if year is not None and month is not None:
                 data = data.droplevel("date")
-        FormBase.__init__(self,data)
+        FormBase.__init__(self,data) # pylint: disable=non-parent-init-called

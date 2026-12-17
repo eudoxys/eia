@@ -214,7 +214,7 @@ class _Form930Base(FormBase):
         return pd.DataFrame(result)
 
     @classmethod
-    def _cached(cls,route:str,respondent:str,facets:dict[str,list[str]],
+    def _cached(cls,route:str,respondent:str,facets:dict[str,list[str]], # pylint: disable=too-many-arguments,too-many-positional-arguments
             year:int,month:int,refresh:bool) -> pd.DataFrame:
         """@private Get one month of raw data from the API or a six-month file"""
         if (year,month) >= cls.API_FIRST_MONTH:
@@ -222,7 +222,7 @@ class _Form930Base(FormBase):
         return cls._bulk_records(respondent,year,month,refresh)
 
     @classmethod
-    def _api_cached(cls,route:str,respondent:str,facets:dict[str,list[str]],
+    def _api_cached(cls,route:str,respondent:str,facets:dict[str,list[str]], # pylint: disable=too-many-arguments,too-many-positional-arguments
             year:int,month:int,refresh:bool) -> pd.DataFrame:
         """@private Get one month of raw API data, using the cache if possible"""
         cache = cache_entry("form930",route,f"{respondent}-{year}-{month:02d}.csv.gz",version=1)
@@ -441,7 +441,7 @@ class _Form930Base(FormBase):
         _Form930Base.references[sheet] = data
         return data
 
-class Form930(_Form930Base):
+class Form930(_Form930Base): # pylint: disable=too-many-ancestors
     """Form930 load, generation, and interchange data frame
 
     Index
@@ -564,7 +564,7 @@ class Form930(_Form930Base):
             super().__init__(pd.DataFrame(columns=list(self.TYPES.values()),dtype=float,
                 index=pd.DatetimeIndex([],tz="UTC",name="timestamp")))
 
-class Form930Fuel(_Form930Base):
+class Form930Fuel(_Form930Base): # pylint: disable=too-many-ancestors
     """Form930 net generation by energy source data frame
 
     Index
@@ -608,7 +608,7 @@ class Form930Fuel(_Form930Base):
     BULK_CODES = list(_Form930Base.BULK_FUELS.values())
     """@private six-month file codes returned by this class"""
 
-    def __init__(self,
+    def __init__(self, # pylint: disable=too-many-arguments
         year:int|str,
         month:int|str|None=None,
         *,

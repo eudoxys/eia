@@ -51,7 +51,7 @@ CACHE_ENV = "EIA_CACHE_DIR"
 CACHE_PACKAGE = "eia"
 """@private Package name used for cache entries"""
 
-_cache_dir = None
+_cache_dir = None # pylint: disable=invalid-name # module state, set by set_cache_dir()
 """@private Cache folder set by `set_cache_dir()` (`None` uses the default)"""
 
 def cache_dir() -> str:
@@ -196,11 +196,18 @@ def set_download_options(
             ("backoff",backoff,float)]:
         if value is None:
             continue
-        if isinstance(value,bool) or not isinstance(value,numbers.Real) or value < 0 \
-                or (name == "timeout" and value == 0) or (kind is int and value != int(value)):
+        if not _valid_option(name,value,kind):
             raise ValueError(f"{name}={value!r} is not valid")
         _download_options[name] = kind(value)
     return old
+
+def _valid_option(name:str,value,kind:type) -> bool:
+    """@private Check a download option value (see `set_download_options()`)"""
+    if isinstance(value,bool) or not isinstance(value,numbers.Real) or value < 0:
+        return False
+    if name == "timeout" and value == 0:
+        return False
+    return kind is not int or value == int(value)
 
 def _redact(text:str) -> str:
     """@private Remove API keys from text"""

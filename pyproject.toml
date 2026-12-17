@@ -2,6 +2,9 @@
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools.packages.find]
+include = ["eia"] # not the tests in eia/_test
+
 [tool.setuptools.dynamic]
 dependencies = {file=["requirements.txt"]}
 
@@ -43,7 +46,7 @@ Issues = "https://github.com/eudoxys/eia/issues"
 eia = "eia.cli:main"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["eia/_test"]
 addopts = "-m 'not network'"
 markers = [
     "network: downloads data from EIA (deselected by default; run with `pytest -m network`)",
